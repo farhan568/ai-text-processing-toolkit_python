@@ -1,4 +1,7 @@
-from ai_text_processing_toolkit.llm_client import generate_response
+from ai_text_processing_toolkit.llm_client import (
+    generate_response,
+    generate_structured_response,
+)
 from ai_text_processing_toolkit.schemas import SentimentResult
 from ai_text_processing_toolkit.prompts.text_prompts import (
     summarization_prompt,
@@ -27,6 +30,5 @@ def rewrite_text(text: str, tone: str) -> str:
 def analyze_sentiment(text: str) -> SentimentResult:
     prompt = sentiment_prompt(text)
 
-    response = generate_response(prompt)
-
-    return SentimentResult.model_validate_json(response)
+    response = generate_structured_response(prompt, response_model=SentimentResult)
+    return response
