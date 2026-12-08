@@ -10,7 +10,6 @@ client = OpenAI(
 
 
 def generate_response(prompt: str):
-    print(f"Api key:{config['api_key']} ")
     response = client.chat.completions.create(
         model=config["model"], messages=[{"role": "user", "content": prompt}]
     )

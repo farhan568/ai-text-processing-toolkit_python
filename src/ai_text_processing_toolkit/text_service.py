@@ -1,8 +1,10 @@
 from ai_text_processing_toolkit.llm_client import generate_response
+from ai_text_processing_toolkit.schemas import SentimentResult
 from ai_text_processing_toolkit.prompts.text_prompts import (
     summarization_prompt,
     facts_prompt,
     rewrite_text_prompt,
+    sentiment_prompt,
 )
 
 
@@ -20,3 +22,11 @@ def tell_facts(topic: str) -> str:
 def rewrite_text(text: str, tone: str) -> str:
     prompt = rewrite_text_prompt(text=text, tone=tone)
     return generate_response(prompt=prompt)
+
+
+def analyze_sentiment(text: str) -> SentimentResult:
+    prompt = sentiment_prompt(text)
+
+    response = generate_response(prompt)
+
+    return SentimentResult.model_validate_json(response)

@@ -25,3 +25,19 @@ def rewrite_text_prompt(text: str, tone: str) -> str:
             Text:
             {text}
             """
+
+
+def sentiment_prompt(text: str) -> str:
+    return f"""
+    Analyze the sentiment of the following text.
+
+    Return a JSON object with:
+    - sentiment: positive, negative, or neutral
+    - confidence: a number between 0 and 1
+    - explanation: a short explanation
+
+    Only return valid JSON.
+
+    Text:
+    {text}
+    """
