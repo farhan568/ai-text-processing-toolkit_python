@@ -1,7 +1,24 @@
 from typing import TypeVar
+from unittest.mock import Base
 from pydantic import BaseModel
-from openai import OpenAI
+from openai import (
+    OpenAI,
+    APIConnectionError,
+    APIStatusError,
+    RateLimitError,
+)
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_random_exponential,
+    retry_if_exception,
+)
 from ai_text_processing_toolkit.config import get_config
+
+from ai_text_processing_toolkit.exceptions import AIResponseError
+
+from ai_text_processing_toolkit.exceptions import AIProviderError
 
 config = get_config()
 
@@ -11,11 +28,41 @@ client = OpenAI(
 )
 
 
-def generate_response(prompt: str):
+def is_retryable_error(exc: BaseException) -> bool:
+    if isinstance(exc, (RateLimitError, APIConnectionError)):
+        return True
+
+    if isinstance(exc, APIStatusError):
+        return exc.status_code >= 500
+
+    return False
+
+
+def generate_response(prompt: str) -> str:
+    try:
+        return _generate_resposne_with_retry(prompt)
+    except (RateLimitError, APIConnectionError, APIStatusError) as exc:
+        raise AIProviderError("LLM provider request failed") from exc
+
+
+@retry(
+    retry=retry_if_exception(is_retryable_error),
+    wait=wait_random_exponential(multiplier=1, max=10),
+    stop=stop_after_attempt(3),
+    reraise=True,
+)
+def _generate_resposne_with_retry(prompt: str) -> str:
     response = client.chat.completions.create(
-        model=config["model"], messages=[{"role": "user", "content": prompt}]
+        model=config["model"],
+        messages=[{"role": "user", "content": prompt}],
     )
-    return response.choices[0].message.content or ""
+
+    content = response.choices[0].message.content
+
+    if not content:
+        raise AIProviderError("The provider returned an empty response")
+
+    return content
 
 
 T = TypeVar("T", bound=BaseModel)
@@ -34,6 +81,6 @@ def generate_structured_response(
     parsed = completion.choices[0].message.parsed
 
     if parsed is None:
-        raise ValueError("The model did not return structured output")
+        raise AIResponseError("Empty structured response")
 
     return parsed
