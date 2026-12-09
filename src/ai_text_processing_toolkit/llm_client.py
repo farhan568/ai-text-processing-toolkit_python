@@ -19,6 +19,10 @@ from ai_text_processing_toolkit.config import get_config
 from ai_text_processing_toolkit.exceptions import AIResponseError
 
 from ai_text_processing_toolkit.exceptions import AIProviderError
+import logging
+import time
+
+logger = logging.getLogger(__name__)
 
 config = get_config()
 
@@ -39,10 +43,15 @@ def is_retryable_error(exc: BaseException) -> bool:
 
 
 def generate_response(prompt: str) -> str:
+    start_time = time.perf_counter()
     try:
         return _generate_resposne_with_retry(prompt)
     except (RateLimitError, APIConnectionError, APIStatusError) as exc:
+        logger.exception("LLM provider request failed")
         raise AIProviderError("LLM provider request failed") from exc
+    finally:
+        duration = time.perf_counter() - start_time
+        logger.info("Total LLM operation duration: %.2f seconds", duration)
 
 
 @retry(
@@ -52,14 +61,15 @@ def generate_response(prompt: str) -> str:
     reraise=True,
 )
 def _generate_resposne_with_retry(prompt: str) -> str:
+    logger.info("Sending request to the LLm provider")
     response = client.chat.completions.create(
         model=config["model"],
         messages=[{"role": "user", "content": prompt}],
     )
-
     content = response.choices[0].message.content
 
     if not content:
+        logger.error("The provider returned an empty response")
         raise AIProviderError("The provider returned an empty response")
 
     return content
