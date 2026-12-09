@@ -8,3 +8,11 @@ class SentimentResult(BaseModel):
         ge=0, le=1, description="Confidence score between 0 and 1"
     )
     explanation: str
+
+
+class RequestMetrics(BaseModel):
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    estimated_cost: float | None = None
+    latency_seconds: float

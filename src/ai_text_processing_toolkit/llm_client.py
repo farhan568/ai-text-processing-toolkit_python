@@ -7,6 +7,7 @@ from openai import (
     APIStatusError,
     RateLimitError,
 )
+from ai_text_processing_toolkit.schemas import RequestMetrics
 from tenacity import (
     retry,
     retry_if_exception_type,
@@ -14,6 +15,7 @@ from tenacity import (
     wait_random_exponential,
     retry_if_exception,
 )
+from ai_text_processing_toolkit.cost_calculator import calculate_cost
 from ai_text_processing_toolkit.config import get_config
 
 from ai_text_processing_toolkit.exceptions import AIResponseError
@@ -44,14 +46,41 @@ def is_retryable_error(exc: BaseException) -> bool:
 
 def generate_response(prompt: str) -> str:
     start_time = time.perf_counter()
+    prompt_tokens = None
+    completion_tokens = None
+    total_tokens = None
+    estimated_cost = None
     try:
-        return _generate_resposne_with_retry(prompt)
+        response = _generate_resposne_with_retry(prompt)
+        usage = response.usage
+        if usage:
+            prompt_tokens = usage.prompt_tokens
+            completion_tokens = usage.completion_tokens
+            total_tokens = usage.total_tokens
+            estimated_cost = calculate_cost(
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                input_price_per_million=1.0,
+                output_price_per_million=4.0,
+            )
+        return response.choices[0].message.content or ""
     except (RateLimitError, APIConnectionError, APIStatusError) as exc:
         logger.exception("LLM provider request failed")
         raise AIProviderError("LLM provider request failed") from exc
     finally:
-        duration = time.perf_counter() - start_time
-        logger.info("Total LLM operation duration: %.2f seconds", duration)
+        latency = time.perf_counter() - start_time
+        metrics = RequestMetrics(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            estimated_cost=estimated_cost,
+            latency_seconds=latency,
+        )
+
+        logger.info(
+            "LLM request metrics: %s",
+            metrics.model_dump(),
+        )
 
 
 @retry(
@@ -60,19 +89,28 @@ def generate_response(prompt: str) -> str:
     stop=stop_after_attempt(3),
     reraise=True,
 )
-def _generate_resposne_with_retry(prompt: str) -> str:
+def _generate_resposne_with_retry(prompt: str):
     logger.info("Sending request to the LLm provider")
     response = client.chat.completions.create(
         model=config["model"],
         messages=[{"role": "user", "content": prompt}],
     )
+    # usage = response.usage
+
+    # if usage:
+    #     logger.info(
+    #         "Token usage | prompt=%s | completion=%s | total=%s",
+    #         usage.prompt_tokens,
+    #         usage.completion_tokens,
+    #         usage.total_tokens,
+    #     )
     content = response.choices[0].message.content
 
     if not content:
         logger.error("The provider returned an empty response")
         raise AIProviderError("The provider returned an empty response")
 
-    return content
+    return response
 
 
 T = TypeVar("T", bound=BaseModel)
