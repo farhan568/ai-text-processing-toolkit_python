@@ -11,10 +11,10 @@ from ai_text_processing_toolkit.prompts.text_prompts import (
 )
 
 
-def summarize_text(text: str) -> str:
+def summarize_text(text: str, request_id: str | None = None) -> str:
     prompt = summarization_prompt(text=text)
 
-    return generate_response(prompt=prompt)
+    return generate_response(prompt=prompt, request_id=request_id)
 
 
 def tell_facts(topic: str) -> str:
