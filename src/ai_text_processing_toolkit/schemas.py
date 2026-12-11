@@ -16,3 +16,14 @@ class RequestMetrics(BaseModel):
     total_tokens: int | None = None
     estimated_cost: float | None = None
     latency_seconds: float
+
+
+class SummarizeRequest(BaseModel):
+    text: str = Field(
+        min_length=10,
+        description="Text to summarize",
+    )
+
+
+class SummarizeResponse(BaseModel):
+    summary: str
