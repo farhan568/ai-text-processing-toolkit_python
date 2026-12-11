@@ -22,9 +22,9 @@ def tell_facts(topic: str) -> str:
     return generate_response(prompt=prompt)
 
 
-def rewrite_text(text: str, tone: str) -> str:
+def rewrite_text(text: str, tone: str, request_id: str | None = None) -> str:
     prompt = rewrite_text_prompt(text=text, tone=tone)
-    return generate_response(prompt=prompt)
+    return generate_response(prompt=prompt, request_id=request_id)
 
 
 def analyze_sentiment(text: str) -> SentimentResult:

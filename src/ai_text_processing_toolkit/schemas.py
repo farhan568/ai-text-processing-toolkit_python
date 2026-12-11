@@ -27,3 +27,23 @@ class SummarizeRequest(BaseModel):
 
 class SummarizeResponse(BaseModel):
     summary: str
+
+
+class RewriteRequest(BaseModel):
+    text: str = Field(
+        min_length=10,
+        description="Text to rewrite",
+    )
+
+    tone: Literal[
+        "professional",
+        "casual",
+        "friendly",
+        "formal",
+    ] = Field(
+        description="Desired rewriting tone",
+    )
+
+
+class RewriteResponse(BaseModel):
+    rewritten_text: str

@@ -2,7 +2,7 @@ import logging
 import uuid
 from fastapi import FastAPI, HTTPException, Request, Depends
 from ai_text_processing_toolkit.logging_config import setup_logging
-from ai_text_processing_toolkit.text_service import summarize_text
+from ai_text_processing_toolkit.text_service import *
 from ai_text_processing_toolkit.schemas import *
 from ai_text_processing_toolkit.exceptions import *
 from fastapi.responses import JSONResponse
@@ -89,3 +89,19 @@ def summarize(request: SummarizeRequest, request_id: str = Depends(get_request_i
     summary = summarize_text(request.text, request_id=request_id)
 
     return SummarizeResponse(summary=summary)
+
+
+@app.post("/rewrite", response_model=RewriteResponse)
+def rewrite(
+    request: RewriteRequest,
+    request_id: str = Depends(get_request_id),
+):
+    rewritten_text = rewrite_text(
+        request.text,
+        tone=request.tone,
+        request_id=request_id,
+    )
+
+    return RewriteResponse(
+        rewritten_text=rewritten_text,
+    )
