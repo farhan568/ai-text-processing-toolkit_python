@@ -1,28 +1,28 @@
+import logging
+import time
+import uuid
 from typing import TypeVar
 from unittest.mock import Base
-from pydantic import BaseModel
+
 from openai import (
-    OpenAI,
     APIConnectionError,
     APIStatusError,
+    OpenAI,
     RateLimitError,
 )
-from ai_text_processing_toolkit.schemas import RequestMetrics
+from pydantic import BaseModel
 from tenacity import (
     retry,
+    retry_if_exception,
     retry_if_exception_type,
     stop_after_attempt,
     wait_random_exponential,
-    retry_if_exception,
 )
-from ai_text_processing_toolkit.cost_calculator import calculate_cost
+
 from ai_text_processing_toolkit.config import get_config
-
-from ai_text_processing_toolkit.exceptions import AIResponseError
-
-from ai_text_processing_toolkit.exceptions import AIProviderError
-import logging
-import time
+from ai_text_processing_toolkit.cost_calculator import calculate_cost
+from ai_text_processing_toolkit.exceptions import AIProviderError, AIResponseError
+from ai_text_processing_toolkit.schemas import RequestMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +44,20 @@ def is_retryable_error(exc: BaseException) -> bool:
     return False
 
 
-def generate_response(prompt: str) -> str:
+def generate_response(
+    prompt: str,
+    request_id: str | None = None,
+) -> str:
+    request_id = request_id or str(uuid.uuid4())
     start_time = time.perf_counter()
     prompt_tokens = None
     completion_tokens = None
     total_tokens = None
     estimated_cost = None
+    logger.info(
+        "[%s] LLM request started",
+        request_id,
+    )
     try:
         response = _generate_resposne_with_retry(prompt)
         usage = response.usage
@@ -65,7 +73,10 @@ def generate_response(prompt: str) -> str:
             )
         return response.choices[0].message.content or ""
     except (RateLimitError, APIConnectionError, APIStatusError) as exc:
-        logger.exception("LLM provider request failed")
+        logger.exception(
+            "[%s] LLM provider request failed",
+            request_id,
+        )
         raise AIProviderError("LLM provider request failed") from exc
     finally:
         latency = time.perf_counter() - start_time
@@ -76,9 +87,9 @@ def generate_response(prompt: str) -> str:
             estimated_cost=estimated_cost,
             latency_seconds=latency,
         )
-
         logger.info(
-            "LLM request metrics: %s",
+            "[%s] LLM request metrics: %s",
+            request_id,
             metrics.model_dump(),
         )
 

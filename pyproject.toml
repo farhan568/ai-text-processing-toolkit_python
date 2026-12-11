@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "tenacity>=9.2.1",
+    "uuid>=1.30",
 ]
 
 [project.scripts]
