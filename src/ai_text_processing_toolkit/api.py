@@ -1,12 +1,14 @@
 import logging
 import uuid
-from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi import FastAPI, HTTPException, Request, Depends, APIRouter
 from ai_text_processing_toolkit.logging_config import setup_logging
 from ai_text_processing_toolkit.text_service import *
 from ai_text_processing_toolkit.schemas import *
 from ai_text_processing_toolkit.exceptions import *
 from fastapi.responses import JSONResponse
+from ai_text_processing_toolkit.dependencies import verify_api_key
 
+from ai_text_processing_toolkit.routers import health, text
 
 setup_logging()
 
@@ -31,10 +33,6 @@ async def add_request_id(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
 
     return response
-
-
-def get_request_id(request: Request) -> str:
-    return request.state.request_id
 
 
 @app.exception_handler(Exception)
@@ -64,44 +62,5 @@ async def ai_provider_exception_handler(
     )
 
 
-@app.get("/")
-def root():
-    return {"message": "Welcome to AI Text Processing Toolkit"}
-
-
-@app.get("/health")
-def health_check():
-    return {"status": "healthy"}
-
-
-@app.post("/summarize", response_model=SummarizeResponse)
-def summarize(request: SummarizeRequest, request_id: str = Depends(get_request_id)):
-    # try:
-    #     summary = summarize_text(request.text)
-
-    #     return SummarizeResponse(summary=summary)
-
-    # except AIProviderError:
-    #     raise HTTPException(
-    #         status_code=503,
-    #         detail="AI service is temporarily unavailable.",
-    #     )
-    summary = summarize_text(request.text, request_id=request_id)
-
-    return SummarizeResponse(summary=summary)
-
-
-@app.post("/rewrite", response_model=RewriteResponse)
-def rewrite(
-    request: RewriteRequest,
-    request_id: str = Depends(get_request_id),
-):
-    rewritten_text = rewrite_text(
-        request.text,
-        tone=request.tone,
-        request_id=request_id,
-    )
-
-    return RewriteResponse(
-        rewritten_text=rewritten_text,
-    )
+app.include_router(router=health.router)
+app.include_router(router=text.router)
