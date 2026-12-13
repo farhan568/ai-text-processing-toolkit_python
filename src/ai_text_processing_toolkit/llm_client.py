@@ -66,6 +66,9 @@ def generate_response(
         response = _generate_resposne_with_retry(prompt)
         message = response.choices[0].message
 
+        if not response.choices:
+            raise AIResponseError("LLM provider returned no response choices.")
+
         if message.refusal:
             raise AIResponseError(f"LLM refused the request: {message.refusal}")
 
