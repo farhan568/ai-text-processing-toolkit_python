@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 
 from ai_text_processing_toolkit.dependencies import (
     get_request_id,
     verify_api_key,
 )
+from ai_text_processing_toolkit.llm_client import generate_response_stream
+from ai_text_processing_toolkit.prompts.text_prompts import summarization_prompt
 from ai_text_processing_toolkit.schemas import (
     RewriteRequest,
     RewriteResponse,
@@ -45,4 +48,14 @@ def rewrite(
 
     return RewriteResponse(
         rewritten_text=rewritten_text,
+    )
+
+
+@router.post("/stream")
+def stream_text(request: SummarizeRequest, request_id: str = Depends(get_request_id)):
+
+    prompt = summarization_prompt(request.text)
+    return StreamingResponse(
+        generate_response_stream(prompt),
+        media_type="text/plain",
     )
