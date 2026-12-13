@@ -7,6 +7,7 @@ from unittest.mock import Base
 from openai import (
     APIConnectionError,
     APIStatusError,
+    AsyncOpenAI,
     OpenAI,
     RateLimitError,
 )
@@ -14,7 +15,6 @@ from pydantic import BaseModel
 from tenacity import (
     retry,
     retry_if_exception,
-    retry_if_exception_type,
     stop_after_attempt,
     wait_random_exponential,
 )
@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 config = get_config()
 
 client = OpenAI(
+    api_key=config["api_key"],
+    base_url=config["base_url"],
+)
+async_client = AsyncOpenAI(
     api_key=config["api_key"],
     base_url=config["base_url"],
 )
@@ -60,6 +64,11 @@ def generate_response(
     )
     try:
         response = _generate_resposne_with_retry(prompt)
+        message = response.choices[0].message
+
+        if message.refusal:
+            raise AIResponseError(f"LLM refused the request: {message.refusal}")
+
         usage = response.usage
         if usage:
             prompt_tokens = usage.prompt_tokens
@@ -153,6 +162,20 @@ def generate_response_stream(prompt: str):
     )
 
     for chunk in stream:
+        content = chunk.choices[0].delta.content
+
+        if content:
+            yield content
+
+
+async def generate_response_stream_async(prompt: str):
+    stream = await async_client.chat.completions.create(
+        model=config["model"],
+        messages=[{"role": "user", "content": prompt}],
+        stream=True,
+    )
+
+    async for chunk in stream:
         content = chunk.choices[0].delta.content
 
         if content:

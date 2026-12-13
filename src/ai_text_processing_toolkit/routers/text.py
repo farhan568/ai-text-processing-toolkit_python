@@ -5,7 +5,9 @@ from ai_text_processing_toolkit.dependencies import (
     get_request_id,
     verify_api_key,
 )
-from ai_text_processing_toolkit.llm_client import generate_response_stream
+from ai_text_processing_toolkit.llm_client import (
+    generate_response_stream_async,
+)
 from ai_text_processing_toolkit.prompts.text_prompts import summarization_prompt
 from ai_text_processing_toolkit.schemas import (
     RewriteRequest,
@@ -56,6 +58,6 @@ def stream_text(request: SummarizeRequest, request_id: str = Depends(get_request
 
     prompt = summarization_prompt(request.text)
     return StreamingResponse(
-        generate_response_stream(prompt),
+        generate_response_stream_async(prompt),
         media_type="text/plain",
     )
